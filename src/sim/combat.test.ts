@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { M1_MAP } from '../data/m1-map.ts'
-import { createDiceResolver } from './combat.ts'
+import { createDiceResolver, estimateBattle } from './combat.ts'
 import { createRng } from './rng.ts'
 import { stackTotal } from './rules.ts'
 
@@ -57,4 +57,24 @@ test('capital and terrain modifiers affect the outcome', () => {
   const openGround = { seed: 1, attacker: { infantry: 1 }, defender: { infantry: 1 }, defenderIsCapital: false, terrain: 'plains' as const }
   assert.equal(resolver.resolve(openGround, createRng(1)).winner, 'attacker')
   assert.equal(resolver.resolve({ ...openGround, terrain: 'mountain' }, createRng(1)).winner, 'defender')
+})
+
+test('estimateBattle explains score components without consuming RNG', () => {
+  const estimate = estimateBattle(M1_MAP.units, { infantry: 3, cavalry: 1 }, { infantry: 2 }, 'plains', true)
+  assert.deepEqual(estimate, {
+    attackerBase: 13,
+    defenderBase: 6,
+    attackModifierPercent: 100,
+    defenseTerrainPercent: 100,
+    defenseCapitalPercent: 125,
+    defenseModifierPercent: 125,
+    attackerModified: 13,
+    defenderModified: 7,
+    attackerVariance: 1,
+    defenderVariance: 1,
+    attackerMin: 12,
+    attackerMax: 14,
+    defenderMin: 6,
+    defenderMax: 8
+  })
 })

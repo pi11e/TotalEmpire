@@ -12,7 +12,8 @@ The web view renders state and collects input. It never owns rules and never mut
 - Selection panel shows region name, owner, neighbours, stationed units, yield, and the exact effect and cost of the next development level.
 - A unit reference shows each unit type's role and stats so recruitment choices are understandable.
 - The panel shows the per-region recruitment cap and how much of it is used, the number of units arriving next turn, and a "recently captured — recruitment capped" label where it applies.
-- After any battle in the latest turn, a modal battle report shows the attacker and defender scores, terrain and capital modifiers, dice rolls, losses, and the resulting owner.
+- Before committing an attack into an enemy-owned region, the UI shows a battle estimate modal: attacker/defender base strength, terrain/capital modifiers, final score range (min/max from dice variance), and expected outcome note. The player must confirm to queue the attack; Cancel leaves no queued order.
+- After the player's turn resolves, a modal battle report shows every battle that involved the player's faction during that End Turn resolution (including player attacks and attacks against the player in later AI turns of the same resolution step). It shows attacker/defender names, base strength, modifiers, dice roll, final scores, losses, and resulting owner.
 - Sea lanes are drawn as curved ocean routes through waypoints, not straight chords between region centres; a legend distinguishes land borders from sea lanes.
 - The last turn's moves and attacks are drawn as arrows on the map so territory changes are traceable.
 - Turn controls: submitted orders, end turn, save, load, and restart campaign (with confirmation, since unsaved progress is lost). Restart does not delete an existing save.

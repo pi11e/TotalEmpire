@@ -8,8 +8,9 @@ This is the project's working memory. It is updated in **every** iteration — c
 
 ## Next actions (ordered)
 
-- [ ] **Human:** play several rounds and check that the recruit cap, next-turn readiness, arrival rest, and one-move-per-region rule make expansion feel deliberate rather than degenerate.
-- [ ] **Human:** verify the battle report modal explains wins and losses clearly.
+- [ ] **Human:** playtest: confirm an enemy attack shows a preview (score range/modifiers) and only queues on Confirm.
+- [ ] **Human:** playtest: after End Turn, confirm your own battle(s) appear in the report and the numbers/formula are understandable.
+- [ ] **Human:** confirm capital-defence bonus appears only on a faction's starting capital.
 - [ ] **AI:** after confirmation, mark M1.5 complete and scope M2 (full 40-50 region map and faction roster).
 - [ ] **AI:** no code action is blocked right now.
 
@@ -47,6 +48,7 @@ These are implementation defaults, not settled design. Change them in code, then
 - 2026-12-08: Addressed post-playtest feedback. Combat results now carry score/roll/modifier breakdowns and the log renders readable sentences; sea lanes are routed through ocean waypoints with a line legend; the panel shows unit roles/stats and the exact development cost/yield change; orders are validated and their costs deducted as they are queued (via `resolveTurn(..., { preview: true })`); the latest turn's moves and attacks are drawn as arrows. Updated GDD specs, added 2 preview/validation tests (17 total). Typecheck, tests, and build pass.
 - 2026-12-08: Agreed and implemented the tempo strategy (D-014 through D-019): recruitment cap of one unit per development level, one unit per turn in recently captured regions, recruits and arrivals inactive until their owner's next turn, one move/attack per source region, and a modal battle report. `RegionState` gained `inactive`, counter, and conquest-round fields; `startFactionTurn` performs the turn-start unlock for both sim and UI. Added 4 new rule tests (21 total). GDD and tech specs updated; typecheck, tests, and build pass.
 - 2026-12-08: Pushed the project to the public repo `https://github.com/pi11e/TotalEmpire` on `main`. Added `vite.config.ts` with relative asset base and `.github/workflows/deploy.yml` for Pages. Enabled Pages with `build_type: workflow` via the API (the workflow token could not create the site itself). Deployment succeeded and `https://pi11e.github.io/TotalEmpire/` serves the built app.
+- 2026-12-08: Fixed battle-report UX/logic (D-020): attacks now show a pre-commit estimate modal (base/modifiers/dice range) and only queue on confirm; End Turn shows all player-involved battles from the resolution batch; combat events record real attacker/defender IDs and capital defence applies only to the defender's starting capital; report/log text explains the score formula. Added `estimateBattle` and tests (22 total).
 
 ## Backlog (explicitly not next)
 

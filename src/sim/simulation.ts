@@ -126,11 +126,13 @@ export function resolveTurn(map: MapDef, state: GameState, commands: Command[], 
       continue
     }
 
+    const defenderOwner = destination.owner
+    const defenderCapital = map.factions.find((candidate) => candidate.id === defenderOwner)?.startingRegions[0] === move.to
     const result = resolver.resolve({
       seed: next.seed,
       attacker: move.units,
       defender: copyStack(destination.units),
-      defenderIsCapital: true,
+      defenderIsCapital: defenderCapital,
       terrain: definition.terrain
     }, rng)
     const attackerSurvivors = subtractStack(move.units, result.attackerLosses)
@@ -145,7 +147,8 @@ export function resolveTurn(map: MapDef, state: GameState, commands: Command[], 
       emit('COMBAT', {
         region: move.to,
         from: move.from,
-        defender: destination.owner,
+        attacker: faction,
+        defender: defenderOwner ?? 'none',
         winner: 'attacker',
         captured: 1,
         attackerLosses: stackTotal(result.attackerLosses),
@@ -165,7 +168,8 @@ export function resolveTurn(map: MapDef, state: GameState, commands: Command[], 
       emit('COMBAT', {
         region: move.to,
         from: move.from,
-        defender: destination.owner,
+        attacker: faction,
+        defender: defenderOwner ?? 'none',
         winner: 'defender',
         captured: 0,
         attackerLosses: stackTotal(result.attackerLosses),

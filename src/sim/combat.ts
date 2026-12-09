@@ -23,8 +23,74 @@ const TERRAIN_DEFENSE: Record<TerrainTag, number> = {
   desert: 95
 }
 
+export interface BattleEstimate {
+  attackerBase: number
+  defenderBase: number
+  attackModifierPercent: number
+  defenseTerrainPercent: number
+  defenseCapitalPercent: number
+  defenseModifierPercent: number
+  attackerModified: number
+  defenderModified: number
+  attackerVariance: number
+  defenderVariance: number
+  attackerMin: number
+  attackerMax: number
+  defenderMin: number
+  defenderMax: number
+}
+
+function baseStrength(stack: UnitStack, units: Map<string, UnitDef>, side: 'attack' | 'defense'): number {
+  let total = 0
+  for (const id of Object.keys(stack).sort()) {
+    const definition = units.get(id)
+    if (definition) total += stack[id] * (side === 'attack' ? definition.attack : definition.defense)
+  }
+  return total
+}
+
+function varianceFor(base: number): number {
+  return Math.max(1, Math.floor((base * SCORE_VARIANCE_PERCENT) / 100))
+}
+
+export function estimateBattle(
+  units: UnitDef[],
+  attacker: UnitStack,
+  defender: UnitStack,
+  terrain: TerrainTag,
+  defenderIsCapital: boolean
+): BattleEstimate {
+  const definitions = new Map(units.map((unit) => [unit.id, unit]))
+  const attackerBase = baseStrength(attacker, definitions, 'attack')
+  const defenderBase = baseStrength(defender, definitions, 'defense')
+  const attackModifierPercent = TERRAIN_ATTACK[terrain]
+  const defenseTerrainPercent = TERRAIN_DEFENSE[terrain]
+  const defenseCapitalPercent = defenderIsCapital ? CAPITAL_DEFENSE_MULTIPLIER : 100
+  const defenseModifierPercent = Math.floor((defenseTerrainPercent * defenseCapitalPercent) / 100)
+  const attackerModified = Math.floor((attackerBase * attackModifierPercent) / 100)
+  const defenderModified = Math.floor((defenderBase * defenseModifierPercent) / 100)
+  const attackerVariance = varianceFor(attackerBase)
+  const defenderVariance = varianceFor(defenderBase)
+  return {
+    attackerBase,
+    defenderBase,
+    attackModifierPercent,
+    defenseTerrainPercent,
+    defenseCapitalPercent,
+    defenseModifierPercent,
+    attackerModified,
+    defenderModified,
+    attackerVariance,
+    defenderVariance,
+    attackerMin: attackerModified - attackerVariance,
+    attackerMax: attackerModified + attackerVariance,
+    defenderMin: defenderModified - defenderVariance,
+    defenderMax: defenderModified + defenderVariance
+  }
+}
+
 function rollVariance(rng: { next(): number }, base: number): number {
-  const variance = Math.max(1, Math.floor((base * SCORE_VARIANCE_PERCENT) / 100))
+  const variance = varianceFor(base)
   return Math.floor(rng.next() * (2 * variance + 1)) - variance
 }
 
@@ -40,25 +106,11 @@ export function createDiceResolver(units: UnitDef[]): CombatResolver {
   return {
     version: 1,
     resolve(input: CombatInput, rng): CombatResult {
-      const definitions = new Map(units.map((unit) => [unit.id, unit]))
-      let attackBase = 0
-      let defenseBase = 0
-      for (const id of Object.keys(input.attacker).sort()) {
-        const definition = definitions.get(id)
-        if (definition) attackBase += input.attacker[id] * definition.attack
-      }
-      for (const id of Object.keys(input.defender).sort()) {
-        const definition = definitions.get(id)
-        if (definition) defenseBase += input.defender[id] * definition.defense
-      }
-
-      const attackModifier = TERRAIN_ATTACK[input.terrain]
-      const capitalModifier = input.defenderIsCapital ? CAPITAL_DEFENSE_MULTIPLIER : 100
-      const defenseModifier = Math.floor((TERRAIN_DEFENSE[input.terrain] * capitalModifier) / 100)
-      const attackerRoll = rollVariance(rng, attackBase)
-      const defenderRoll = rollVariance(rng, defenseBase)
-      const attackerScore = Math.floor((attackBase * attackModifier) / 100) + attackerRoll
-      const defenderScore = Math.floor((defenseBase * defenseModifier) / 100) + defenderRoll
+      const estimate = estimateBattle(units, input.attacker, input.defender, input.terrain, input.defenderIsCapital)
+      const attackerRoll = rollVariance(rng, estimate.attackerBase)
+      const defenderRoll = rollVariance(rng, estimate.defenderBase)
+      const attackerScore = estimate.attackerModified + attackerRoll
+      const defenderScore = estimate.defenderModified + defenderRoll
       const winner = attackerScore > defenderScore ? 'attacker' : 'defender'
 
       let attackerLosses: UnitStack

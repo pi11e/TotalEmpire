@@ -6,6 +6,8 @@
 
 `startFactionTurn(map, state)` performs the turn-start step on a clone without orders; the UI uses it to display resources that include income and newly ready units.
 
+`estimateBattle(map, attacker, defender, terrain, defenderIsCapital)` is a pure helper that returns the deterministic score components and dice range for a hypothetical battle. It must not consume RNG and must use the same formula/constants as the combat resolver.
+
 ## Resolution order (must match `docs/gdd/core-loop.md`)
 
 1. **Turn start** — for each region owned by the active faction, in definition order: add income, promote `inactive` into `units`, reset `recruitedThisTurn` and `movedThisTurn`. Skipped in preview mode.

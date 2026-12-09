@@ -42,7 +42,7 @@ function describeEvent(map: MapDef, event: TurnEvent): string {
     case 'RECRUIT': return `Recruited ${data.count} ${unitName(data.unit)} in ${regionName(data.region)}`
     case 'DEVELOP': return `Developed ${regionName(data.region)} to level ${data.development} (-${data.cost}g)`
     case 'MOVE': return `Moved ${data.units} units: ${regionName(data.from)} to ${regionName(data.to)}`
-    case 'COMBAT': return `Attacked ${regionName(data.region)}: ${data.attackerScore} vs ${data.defenderScore} (rolls ${data.attackerRoll}/${data.defenderRoll}, ${data.terrain}${data.capital ? ', capital' : ''}) - ${data.winner === 'attacker' ? 'captured' : 'defender held'}; losses ${data.attackerLosses}/${data.defenderLosses}`
+    case 'COMBAT': return `${String(data.attacker)} attacked ${regionName(data.region)} (${String(data.defender)}): score ${data.attackerScore} vs ${data.defenderScore}, rolls ${data.attackerRoll}/${data.defenderRoll}, ${data.terrain}${data.capital ? ', capital' : ''} - ${data.winner === 'attacker' ? 'captured' : 'defender held'}; losses ${data.attackerLosses}/${data.defenderLosses}`
     case 'UPKEEP': return `Upkeep -${data.amount}g (gold ${data.gold}${Number(data.debt) > 0 ? `, debt ${data.debt}` : ''})`
     case 'VICTORY': return `Campaign ${data.winner}`
     case 'REJECTED': return `Rejected ${data.command}: ${data.code}`

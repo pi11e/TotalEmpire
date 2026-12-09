@@ -37,7 +37,9 @@ The score fields are part of the contract so the UI can explain a battle: base s
 ## v1 implementation
 
 - A deterministic dice-roll / score-comparison resolver: unit attack and defense values plus terrain and capital modifiers produce a score; the seeded RNG adds bounded variance; the higher score wins.
-- Every outcome is expressible as `CombatResult` — no animation state, scene graph, or timing.
+- Score formula (v1): `base = sum(unitCount * unitAttackOrDefense)`. `modified = floor(base * terrainPercent / 100)` and defender also applies capital modifier when defending its capital (`floor(modified * capitalPercent / 100)`). `roll` is a seeded integer in `[-variance, +variance]` where `variance = max(1, floor(base * 15 / 100))`. Final score = `modified + roll`. Higher score wins; ties favour the defender.
+- The UI must show this breakdown (base, modifiers, roll range/result, final score) so outcomes are explainable. Before committing an attack order, the UI shows a battle estimate with score ranges (no RNG consumed); the actual roll happens only when the turn resolves.
+- Every outcome is expressible as `CombatResult` �?" no animation state, scene graph, or timing.
 - A future tactical battle mode implements the same interface. Callers and tests do not change.
 - If the defender wins, surviving attackers retreat to the origin region of the move order. If the origin is no longer owned by the attacking faction, the survivors are lost (Q-07, D-013).
 - Provisional balance constants live in `src/sim/combat.ts`, not in this document.

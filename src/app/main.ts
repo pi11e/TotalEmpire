@@ -1,6 +1,8 @@
 import { M1_MAP } from '../data/m1-map.ts'
 import { chooseAiCommands } from '../sim/ai.ts'
 import { activeFaction, validateCommand } from '../sim/commands.ts'
+import { estimateBattle } from '../sim/combat.ts'
+import { fromPartial } from '../sim/rules.ts'
 import { deserialize, serialize } from '../sim/save.ts'
 import { isPlayerTurn, resolveTurn, startFactionTurn } from '../sim/simulation.ts'
 import { createInitialState } from '../sim/state.ts'
@@ -42,6 +44,35 @@ function queue(command: Command): void {
     message = `Order rejected: ${error}`
     render()
     return
+  }
+  if (command.type === 'MOVE') {
+    const destination = projected.regions[command.to]
+    if (destination && destination.owner !== null && destination.owner !== command.faction) {
+      const regionDef = M1_MAP.regions.find((region) => region.id === command.to)
+      const defenderDef = M1_MAP.factions.find((faction) => faction.id === destination.owner)
+      const attackerDef = M1_MAP.factions.find((faction) => faction.id === command.faction)
+      if (regionDef) {
+        const committed = fromPartial(command.units)
+        const capital = defenderDef?.startingRegions[0] === command.to
+        const estimate = estimateBattle(M1_MAP.units, committed, destination.units, regionDef.terrain, capital)
+        battleReport.showEstimate({
+          attacker: attackerDef?.name ?? command.faction,
+          defender: defenderDef?.name ?? 'Unowned',
+          region: regionDef.name,
+          terrain: regionDef.terrain,
+          capital,
+          units: committed,
+          estimate,
+          onConfirm() {
+            projected = resolveTurn(M1_MAP, projected, [command], { preview: true }).state
+            pending.push(command)
+            message = ''
+            render()
+          }
+        })
+        return
+      }
+    }
   }
   projected = resolveTurn(M1_MAP, projected, [command], { preview: true }).state
   pending.push(command)
@@ -99,8 +130,8 @@ const panel = createPanel(M1_MAP, {
     projected = startFactionTurn(M1_MAP, state)
     message = state.status === 'playing' ? '' : `Campaign ${state.status}`
     render()
-    const latestTurn = events.reduce((maximum, event) => Math.max(maximum, event.turn), 0)
-    const battles = events.filter((event) => event.turn === latestTurn && event.kind === 'COMBAT')
+    const player = playerId()
+    const battles = events.filter((event) => event.kind === 'COMBAT' && (event.data.attacker === player || event.data.defender === player))
     if (battles.length > 0) battleReport.show(battles)
   },
   onSave() {
