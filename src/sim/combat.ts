@@ -3,8 +3,6 @@ import type { CombatInput, CombatResolver, CombatResult, UnitStack } from './typ
 import { copyStack, scaleStack, stackTotal } from './rules.ts'
 
 export const SCORE_VARIANCE_PERCENT = 15
-export const ATTACKER_LOSS_RATE = 60
-export const DEFENDER_LOSS_RATE = 30
 export const CAPITAL_DEFENSE_MULTIPLIER = 125
 
 const TERRAIN_ATTACK: Record<TerrainTag, number> = {
@@ -38,6 +36,15 @@ export interface BattleEstimate {
   attackerMax: number
   defenderMin: number
   defenderMax: number
+  attackerLossRateMin: number
+  attackerLossRateMax: number
+  defenderLossRateMin: number
+  defenderLossRateMax: number
+}
+
+export function lossRate(ownScore: number, opponentScore: number): number {
+  if (ownScore <= 0 && opponentScore <= 0) return 0
+  return Math.max(0, Math.min(100, Math.floor((opponentScore * 100) / Math.max(1, ownScore + opponentScore))))
 }
 
 function baseStrength(stack: UnitStack, units: Map<string, UnitDef>, side: 'attack' | 'defense'): number {
@@ -50,6 +57,7 @@ function baseStrength(stack: UnitStack, units: Map<string, UnitDef>, side: 'atta
 }
 
 function varianceFor(base: number): number {
+  if (base <= 0) return 0
   return Math.max(1, Math.floor((base * SCORE_VARIANCE_PERCENT) / 100))
 }
 
@@ -71,6 +79,10 @@ export function estimateBattle(
   const defenderModified = Math.floor((defenderBase * defenseModifierPercent) / 100)
   const attackerVariance = varianceFor(attackerBase)
   const defenderVariance = varianceFor(defenderBase)
+  const attackerMin = attackerModified - attackerVariance
+  const attackerMax = attackerModified + attackerVariance
+  const defenderMin = defenderModified - defenderVariance
+  const defenderMax = defenderModified + defenderVariance
   return {
     attackerBase,
     defenderBase,
@@ -82,15 +94,20 @@ export function estimateBattle(
     defenderModified,
     attackerVariance,
     defenderVariance,
-    attackerMin: attackerModified - attackerVariance,
-    attackerMax: attackerModified + attackerVariance,
-    defenderMin: defenderModified - defenderVariance,
-    defenderMax: defenderModified + defenderVariance
+    attackerMin,
+    attackerMax,
+    defenderMin,
+    defenderMax,
+    attackerLossRateMin: lossRate(attackerMax, defenderMin),
+    attackerLossRateMax: lossRate(attackerMin, defenderMax),
+    defenderLossRateMin: lossRate(defenderMax, attackerMin),
+    defenderLossRateMax: lossRate(defenderMin, attackerMax)
   }
 }
 
 function rollVariance(rng: { next(): number }, base: number): number {
   const variance = varianceFor(base)
+  if (variance <= 0) return 0
   return Math.floor(rng.next() * (2 * variance + 1)) - variance
 }
 
@@ -112,16 +129,8 @@ export function createDiceResolver(units: UnitDef[]): CombatResolver {
       const attackerScore = estimate.attackerModified + attackerRoll
       const defenderScore = estimate.defenderModified + defenderRoll
       const winner = attackerScore > defenderScore ? 'attacker' : 'defender'
-
-      let attackerLosses: UnitStack
-      let defenderLosses: UnitStack
-      if (winner === 'attacker') {
-        attackerLosses = scaleStack(input.attacker, ATTACKER_LOSS_RATE, 100)
-        defenderLosses = copyStack(input.defender)
-      } else {
-        attackerLosses = scaleStack(input.attacker, ATTACKER_LOSS_RATE, 100)
-        defenderLosses = scaleStack(input.defender, DEFENDER_LOSS_RATE, 100)
-      }
+      const attackerLosses = scaleStack(input.attacker, lossRate(attackerScore, defenderScore), 100)
+      const defenderLosses = scaleStack(input.defender, lossRate(defenderScore, attackerScore), 100)
 
       return {
         attackerLosses: dissolveLosses(attackerLosses, input.attacker),

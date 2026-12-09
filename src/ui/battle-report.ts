@@ -74,8 +74,9 @@ export function createBattleReport(map: MapDef): BattleReport {
             <div class="row"><span>Capital modifier</span><span>${input.capital ? `${e.defenseCapitalPercent}% (defending capital)` : 'none'}</span></div>
             <div class="row"><span>Score after modifiers</span><span>attacker ${e.attackerModified} / defender ${e.defenderModified}</span></div>
             <div class="row"><span>Dice roll range</span><span>attacker ${e.attackerMin}..${e.attackerMax} / defender ${e.defenderMin}..${e.defenderMax}</span></div>
+            <div class="row"><span>Estimated losses</span><span>attacker ${e.attackerLossRateMin}-${e.attackerLossRateMax}% / defender ${e.defenderLossRateMin}-${e.defenderLossRateMax}% (depends on roll)</span></div>
             <div class="row"><strong>Possible outcomes</strong><strong>${e.attackerMax <= e.defenderMin ? 'Defender likely to hold' : e.attackerMin > e.defenderMax ? 'Attacker likely to win' : 'Contested (depends on roll)'}</strong></div>
-            <div class="battle-hint">Final score = strength × terrain modifier${input.capital ? ' × capital modifier' : ''} + dice roll. Dice roll is seeded and resolved only if you commit. Ties favour the defender.</div>
+            <div class="battle-hint">Final score = strength × terrain modifier${input.capital ? ' × capital modifier' : ''} + dice roll. Losses come from score ratio (no pre-committed attack loss). Dice roll is seeded and resolved only if you commit. Ties favour the defender.</div>
           </div>
           <div class="row"><button data-action="cancel" class="secondary">Cancel</button><button data-action="confirm">Commit attack</button></div>
         </div>

@@ -19,7 +19,7 @@ test('v1 resolver is deterministic and matches the golden result', () => {
   const second = resolver.resolve(INPUT, createRng(7))
   assert.deepEqual(first, second)
   assert.deepEqual(first, {
-    attackerLosses: { infantry: 3 },
+    attackerLosses: { infantry: 2 },
     defenderLosses: { infantry: 2 },
     winner: 'attacker',
     regionCaptured: true,
@@ -75,6 +75,18 @@ test('estimateBattle explains score components without consuming RNG', () => {
     attackerMin: 12,
     attackerMax: 14,
     defenderMin: 6,
-    defenderMax: 8
+    defenderMax: 8,
+    attackerLossRateMin: 30,
+    attackerLossRateMax: 40,
+    defenderLossRateMin: 60,
+    defenderLossRateMax: 70
   })
+})
+
+test('undefended capture causes no attacker losses', () => {
+  const resolver = createDiceResolver(M1_MAP.units)
+  const result = resolver.resolve({ seed: 1, attacker: { cavalry: 2 }, defender: {}, defenderIsCapital: false, terrain: 'plains' }, createRng(1))
+  assert.equal(result.winner, 'attacker')
+  assert.deepEqual(result.attackerLosses, {})
+  assert.deepEqual(result.defenderLosses, {})
 })
