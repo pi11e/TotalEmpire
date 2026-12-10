@@ -113,10 +113,11 @@ function runAiTurns(): void {
     const step = resolveTurn(M1_MAP, state, chooseAiCommands(M1_MAP, state, faction))
     state = step.state
     events = [...events, ...step.events]
-    if (pauseAfterAiTurn && state.status === 'playing' && !isPlayerTurn(M1_MAP, state)) {
+    if (pauseAfterAiTurn && state.status === 'playing') {
       projected = startFactionTurn(M1_MAP, state)
       awaitingAiContinue = true
-      message = `${M1_MAP.factions.find((candidate) => candidate.id === faction)?.name ?? faction} turn resolved.`
+      const next = isPlayerTurn(M1_MAP, state) ? 'Your turn is next.' : 'Another AI turn is next.'
+      message = `${M1_MAP.factions.find((candidate) => candidate.id === faction)?.name ?? faction} turn resolved. ${next}`
       render()
       return
     }
