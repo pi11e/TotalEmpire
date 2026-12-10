@@ -10,6 +10,8 @@ export interface PanelCallbacks {
   onMove(from: string, to: string, units: Partial<UnitStack>): void
   onMessage(text: string): void
   onEndTurn(): void
+  onContinueAi(): void
+  onTogglePauseAi(value: boolean): void
   onSave(): void
   onLoad(): void
   onRestart(): void
@@ -18,7 +20,7 @@ export interface PanelCallbacks {
 
 export interface Panel {
   element: HTMLElement
-  render(state: GameState, selectedId: string | null, pending: Command[], events: TurnEvent[], message: string): void
+  render(state: GameState, selectedId: string | null, pending: Command[], events: TurnEvent[], message: string, pauseAi: boolean, awaitingAiContinue: boolean): void
 }
 
 function describe(command: Command): string {
@@ -56,7 +58,7 @@ export function createPanel(map: MapDef, callbacks: PanelCallbacks): Panel {
 
   return {
     element,
-    render(state, selectedId, pending, events, message) {
+    render(state, selectedId, pending, events, message, pauseAi, awaitingAiContinue) {
       const player = map.factions.find((faction) => faction.isPlayer)
       const playerState = player ? state.factions[player.id] : undefined
       const acting = map.factions.find((faction) => faction.id === activeFaction(state))
@@ -105,6 +107,8 @@ export function createPanel(map: MapDef, callbacks: PanelCallbacks): Panel {
           <div class="row"><strong>Active faction</strong><span>${acting?.name ?? activeFaction(state)}</span></div>
           <div class="row"><strong>${player?.name ?? 'Player'} gold</strong><span>${playerState?.gold ?? 0}</span></div>
           <div class="row"><strong>Manpower</strong><span>${playerState?.manpower ?? 0}</span></div>
+          <label class="row"><span>Pause after each AI turn</span><input type="checkbox" data-action="pause-ai" ${pauseAi ? 'checked' : ''}></label>
+          ${awaitingAiContinue ? '<div class="status">AI turn resolved. Review the log/map, then continue.</div>' : ''}
           ${state.status !== 'playing' ? `<div class="status">Campaign ${state.status.toUpperCase()}</div>` : ''}
         </div>
         <div class="message">${message}</div>
@@ -139,16 +143,20 @@ export function createPanel(map: MapDef, callbacks: PanelCallbacks): Panel {
         <h2>Pending orders (this turn)</h2>
         <div class="panel">${pendingList}</div>
         <div>
-          <button data-action="end-turn" ${state.status === 'playing' && canOrder ? '' : 'disabled'}>End turn</button>
+          <button data-action="end-turn" ${state.status === 'playing' && canOrder && !awaitingAiContinue ? '' : 'disabled'}>End turn</button>
+          <button data-action="continue-ai" ${awaitingAiContinue ? '' : 'disabled'}>Continue</button>
           <button class="secondary" data-action="save">Save</button>
           <button class="secondary" data-action="load">Load</button>
           <button class="secondary danger" data-action="restart">Restart game</button>
-          <button class="secondary" data-action="clear" ${pending.length > 0 ? '' : 'disabled'}>Clear orders</button>
+          <button class="secondary" data-action="clear" ${pending.length > 0 && !awaitingAiContinue ? '' : 'disabled'}>Clear orders</button>
         </div>
         <h2>Event log</h2>
         <div class="panel log">${log}</div>
       `
 
+      element.querySelector<HTMLInputElement>('input[data-action="pause-ai"]')?.addEventListener('change', (event) => {
+        callbacks.onTogglePauseAi((event.target as HTMLInputElement).checked)
+      })
       element.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((button) => {
         button.addEventListener('click', () => {
           const action = button.dataset.action
@@ -171,6 +179,7 @@ export function createPanel(map: MapDef, callbacks: PanelCallbacks): Panel {
             const select = element.querySelector<HTMLSelectElement>('#move-target')
             if (select?.value) callbacks.onMove(selectedId, select.value, { ...current?.units })
           } else if (action === 'end-turn') callbacks.onEndTurn()
+          else if (action === 'continue-ai') callbacks.onContinueAi()
           else if (action === 'save') callbacks.onSave()
           else if (action === 'load') callbacks.onLoad()
           else if (action === 'restart') callbacks.onRestart()

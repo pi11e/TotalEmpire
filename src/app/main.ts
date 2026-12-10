@@ -37,6 +37,9 @@ function playerId(): string {
 }
 
 let projected = startFactionTurn(M1_MAP, state)
+let pauseAfterAiTurn = false
+let awaitingAiContinue = false
+let playerTurnStartEventCount = 0
 
 function queue(command: Command): void {
   const error = validateCommand(M1_MAP, projected, command)
@@ -87,7 +90,38 @@ function render(): void {
   )
   mapView.render(projected, selectedId, moveEvents)
   hud.render(projected)
-  panel.render(projected, selectedId, pending, events, message)
+  panel.render(projected, selectedId, pending, events, message, pauseAfterAiTurn, awaitingAiContinue)
+}
+
+function showPlayerBattles(): void {
+  const player = playerId()
+  const battles = events.slice(playerTurnStartEventCount).filter((event) => event.kind === 'COMBAT' && (event.data.attacker === player || event.data.defender === player))
+  if (battles.length > 0) battleReport.show(battles)
+}
+
+function finishTurnCycle(): void {
+  projected = startFactionTurn(M1_MAP, state)
+  awaitingAiContinue = false
+  message = state.status === 'playing' ? '' : `Campaign ${state.status}`
+  render()
+  showPlayerBattles()
+}
+
+function runAiTurns(): void {
+  while (state.status === 'playing' && !isPlayerTurn(M1_MAP, state)) {
+    const faction = activeFaction(state)
+    const step = resolveTurn(M1_MAP, state, chooseAiCommands(M1_MAP, state, faction))
+    state = step.state
+    events = [...events, ...step.events]
+    if (pauseAfterAiTurn && state.status === 'playing' && !isPlayerTurn(M1_MAP, state)) {
+      projected = startFactionTurn(M1_MAP, state)
+      awaitingAiContinue = true
+      message = `${M1_MAP.factions.find((candidate) => candidate.id === faction)?.name ?? faction} turn resolved.`
+      render()
+      return
+    }
+  }
+  finishTurnCycle()
 }
 
 const mapView = createMapView(M1_MAP, (id) => {
@@ -104,12 +138,15 @@ root.appendChild(battleReport.element)
 
 const panel = createPanel(M1_MAP, {
   onRecruit(regionId, unitId) {
+    if (awaitingAiContinue) return
     queue({ type: 'RECRUIT', faction: playerId(), region: regionId, unit: unitId, count: 1 })
   },
   onDevelop(regionId) {
+    if (awaitingAiContinue) return
     queue({ type: 'DEVELOP', faction: playerId(), region: regionId })
   },
   onMove(from, to, units) {
+    if (awaitingAiContinue) return
     queue({ type: 'MOVE', faction: playerId(), from, to, units })
   },
   onMessage(text) {
@@ -117,22 +154,22 @@ const panel = createPanel(M1_MAP, {
     render()
   },
   onEndTurn() {
+    if (awaitingAiContinue) return
+    playerTurnStartEventCount = events.length
     const first = resolveTurn(M1_MAP, state, pending)
     state = first.state
-    events = first.events
+    events = [...events, ...first.events]
     pending = []
-    while (state.status === 'playing' && !isPlayerTurn(M1_MAP, state)) {
-      const faction = activeFaction(state)
-      const step = resolveTurn(M1_MAP, state, chooseAiCommands(M1_MAP, state, faction))
-      state = step.state
-      events = [...events, ...step.events]
-    }
-    projected = startFactionTurn(M1_MAP, state)
-    message = state.status === 'playing' ? '' : `Campaign ${state.status}`
+    runAiTurns()
+  },
+  onContinueAi() {
+    if (!awaitingAiContinue) return
+    awaitingAiContinue = false
+    runAiTurns()
+  },
+  onTogglePauseAi(value) {
+    pauseAfterAiTurn = value
     render()
-    const player = playerId()
-    const battles = events.filter((event) => event.kind === 'COMBAT' && (event.data.attacker === player || event.data.defender === player))
-    if (battles.length > 0) battleReport.show(battles)
   },
   onSave() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(serialize(state)))
@@ -147,6 +184,8 @@ const panel = createPanel(M1_MAP, {
       projected = startFactionTurn(M1_MAP, state)
       pending = []
       events = []
+      awaitingAiContinue = false
+      playerTurnStartEventCount = 0
       battleReport.hide()
       message = 'Loaded.'
     } catch {
@@ -161,11 +200,14 @@ const panel = createPanel(M1_MAP, {
     selectedId = M1_MAP.factions.find((faction) => faction.isPlayer)?.startingRegions[0] ?? null
     pending = []
     events = []
+    awaitingAiContinue = false
+    playerTurnStartEventCount = 0
     battleReport.hide()
     message = 'Campaign restarted.'
     render()
   },
   onClear() {
+    if (awaitingAiContinue) return
     pending = []
     projected = startFactionTurn(M1_MAP, state)
     message = ''

@@ -17,6 +17,7 @@ The web view renders state and collects input. It never owns rules and never mut
 - Sea lanes are drawn as curved ocean routes through waypoints, not straight chords between region centres; a legend distinguishes land borders from sea lanes.
 - The last turn's moves and attacks are drawn as arrows on the map so territory changes are traceable.
 - Turn controls: submitted orders, end turn, save, load, and restart campaign (with confirmation, since unsaved progress is lost). Restart does not delete an existing save.
+- Turn pacing: a "Pause after each AI turn" option (default off). When off, End Turn resolves the player's turn and then all AI turns until the next player turn. When on, AI turns resolve one at a time; after each AI turn the UI updates (map/log/report) and waits for "Continue" before resolving the next turn (AI or player).
 - Costs are deducted from displayed resources as orders are queued, and unaffordable orders are refused immediately.
 - Event log uses readable sentences and includes combat scores, modifiers, and dice rolls so outcomes are explainable.
 
